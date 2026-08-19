@@ -1,0 +1,1400 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Topology Architect - Simulator & Validator Topologi Jaringan</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            background-color: #060913;
+        }
+
+        /* Dotted Grid Background for Canvas */
+        .bg-grid {
+            background-color: #060913;
+            background-image: radial-gradient(#1e293b 1.2px, transparent 1.2px);
+            background-size: 20px 20px;
+        }
+
+        /* Drop target highlight */
+        .drag-over-canvas {
+            outline: 2px dashed #38bdf8 !important;
+            outline-offset: -8px;
+            background-color: rgba(6, 9, 19, 0.95);
+        }
+
+        /* Cable connection pulse animation */
+        @keyframes pulse-cable {
+            0% { stroke-dashoffset: 20; }
+            100% { stroke-dashoffset: 0; }
+        }
+
+        .cable-line {
+            stroke-dasharray: 6;
+            animation: pulse-cable 1s linear infinite;
+        }
+
+        .cable-line:hover {
+            stroke-width: 5;
+            cursor: pointer;
+            filter: drop-shadow(0 0 6px #f43f5e);
+        }
+
+        /* Device node pop animation */
+        @keyframes pop-in {
+            0% { transform: scale(0.6); opacity: 0; }
+            70% { transform: scale(1.05); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .node-pop {
+            animation: pop-in 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        .port-hover:hover {
+            transform: scale(1.35);
+            box-shadow: 0 0 8px rgba(59, 130, 246, 0.9);
+        }
+
+        /* Custom scrollbars */
+        ::-webkit-scrollbar {
+            width: 10px;
+            height: 10px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #060913;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border: 2px solid #060913;
+            border-radius: 6px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3b82f6;
+        }
+    </style>
+</head>
+<body class="bg-[#060913] text-slate-100 min-h-screen flex flex-col overflow-hidden">
+
+    <!-- Unified Navigation & Header Bar -->
+    <header class="bg-[#080c18] border-b border-slate-800/80 px-5 py-3 z-20 shadow-xl select-none">
+        <!-- Upper Row: Branding, Mode Selector, & Budget/Level Card -->
+        <div class="flex flex-wrap items-center justify-between gap-4 pb-3">
+            
+            <!-- Left Branding -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-cyan-400 p-[1px] shadow-lg shadow-blue-500/20">
+                    <div class="w-full h-full bg-[#0b1120] rounded-[11px] flex items-center justify-center text-cyan-400 text-lg">
+                        <i class="fa-solid fa-sitemap"></i>
+                    </div>
+                </div>
+                <div>
+                    <h1 class="font-extrabold text-lg text-white tracking-wide leading-tight">
+                        Topology Architect
+                    </h1>
+                    <p class="text-[11px] text-slate-400 font-medium">Simulator & Validator Topologi Jaringan</p>
+                </div>
+            </div>
+
+            <!-- Center Pill Dropdown Mode Selector -->
+            <div class="relative">
+                <select id="level-select" onchange="changeLevel(this.value)" class="appearance-none bg-[#0e1628] border border-blue-500/50 rounded-full px-5 py-1.5 pr-9 text-xs font-semibold text-slate-200 hover:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 cursor-pointer shadow-md transition">
+                    <option value="0">🌐 Sandbox / Free Build</option>
+                    <option value="1">🏠 Level 1: Rumah 2 Lantai</option>
+                    <option value="2" disabled id="opt-lvl-2">🔒 Level 2: Lab Komputer Sekolah</option>
+                    <option value="3" disabled id="opt-lvl-3">🔒 Level 3: Kasir Minimarket 24 Jam</option>
+                    <option value="4" disabled id="opt-lvl-4">🔒 Level 4: Kantor 2 Lantai (Tree)</option>
+                    <option value="5" disabled id="opt-lvl-5">🔒 Level 5: Kampus & Data Center</option>
+                </select>
+                <i class="fa-solid fa-chevron-down absolute right-3.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 pointer-events-none"></i>
+            </div>
+
+            <!-- Right Card Metrics (Budget & Evaluasi Mode) -->
+            <div class="flex items-center bg-[#0d1424] border border-slate-800/90 rounded-2xl px-4 py-2 gap-5 shadow-inner">
+                <div class="flex items-center gap-3">
+                    <i class="fa-solid fa-coins text-amber-400 text-lg"></i>
+                    <div>
+                        <span class="block text-[9px] text-slate-400 font-bold tracking-wider uppercase">TOTAL BIAYA ESTIMASI</span>
+                        <span id="used-display" class="text-sm font-black text-amber-400 leading-none">Rp 0</span>
+                    </div>
+                </div>
+                <div class="h-7 w-[1px] bg-slate-800"></div>
+                <div>
+                    <span class="block text-[9px] text-slate-400 font-bold tracking-wider uppercase">MODE EVALUASI</span>
+                    <span id="mode-display" class="text-xs font-extrabold text-cyan-400 leading-none">Level 1</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Lower Row: Action Controls & Device Palette -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800/50">
+            
+            <!-- Left Action Controls -->
+            <div class="flex items-center gap-2">
+                <button id="btn-scenario" onclick="openScenarioModal()" class="px-3.5 py-1.5 rounded-xl bg-[#10172a] hover:bg-[#182238] border border-slate-700/60 text-slate-200 text-xs font-semibold transition flex items-center gap-2 shadow-sm" title="Lihat Skenario">
+                    <i class="fa-solid fa-book-open text-blue-400 text-xs"></i>
+                    <span>Skenario</span>
+                </button>
+
+                <button id="btn-sound" onclick="toggleSound()" class="p-2 rounded-xl bg-[#10172a] hover:bg-[#182238] border border-slate-700/60 text-slate-300 transition shadow-sm" title="Mute/Unmute Suara">
+                    <i id="sound-icon" class="fa-solid fa-volume-high text-xs"></i>
+                </button>
+
+                <button onclick="toggleFullscreen()" class="p-2 rounded-xl bg-[#10172a] hover:bg-[#182238] border border-slate-700/60 text-slate-300 transition shadow-sm" title="Layar Penuh">
+                    <i id="fullscreen-icon" class="fa-solid fa-expand text-xs"></i>
+                </button>
+
+                <button onclick="clearCanvas()" class="px-3.5 py-1.5 rounded-xl bg-[#10172a] hover:bg-rose-950/40 hover:text-rose-300 border border-slate-700/60 text-slate-200 text-xs font-semibold transition flex items-center gap-1.5 shadow-sm">
+                    <i class="fa-solid fa-rotate-left text-xs"></i>
+                    <span>Reset</span>
+                </button>
+
+                <!-- Glowing Primary Button -->
+                <button onclick="checkValidation()" class="px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-xs shadow-lg shadow-blue-600/30 hover:shadow-blue-500/50 transition flex items-center gap-2">
+                    <i class="fa-solid fa-circle-check text-xs"></i>
+                    <span id="btn-val-text">Cek Validasi</span>
+                </button>
+            </div>
+
+            <!-- Right Device Palette Toolbar -->
+            <div class="flex items-center gap-1.5 bg-[#0b101d] p-1 rounded-2xl border border-slate-800 shadow-inner">
+                <!-- Server -->
+                <button draggable="true" ondragstart="handleDragStart(event, 'server')" onclick="spawnDevice('server')" class="w-9 h-9 rounded-xl bg-[#121a2d] hover:bg-indigo-500/20 text-indigo-400 border border-slate-700/50 flex items-center justify-center text-sm transition hover:scale-105 active:scale-95 shadow-sm" title="Server">
+                    <i class="fa-solid fa-server"></i>
+                </button>
+
+                <!-- Internet / Router -->
+                <button draggable="true" ondragstart="handleDragStart(event, 'router')" onclick="spawnDevice('router')" class="w-9 h-9 rounded-xl bg-[#121a2d] hover:bg-blue-500/20 text-blue-400 border border-slate-700/50 flex items-center justify-center text-sm transition hover:scale-105 active:scale-95 shadow-sm" title="Router / Internet">
+                    <i class="fa-solid fa-globe"></i>
+                </button>
+
+                <!-- Switch -->
+                <button draggable="true" ondragstart="handleDragStart(event, 'switch')" onclick="spawnDevice('switch')" class="w-9 h-9 rounded-xl bg-[#121a2d] hover:bg-emerald-500/20 text-emerald-400 border border-slate-700/50 flex items-center justify-center text-sm transition hover:scale-105 active:scale-95 shadow-sm" title="Switch">
+                    <i class="fa-solid fa-network-wired"></i>
+                </button>
+
+                <!-- Access Point -->
+                <button draggable="true" ondragstart="handleDragStart(event, 'ap')" onclick="spawnDevice('ap')" class="w-9 h-9 rounded-xl bg-[#121a2d] hover:bg-purple-500/20 text-purple-400 border border-slate-700/50 flex items-center justify-center text-sm transition hover:scale-105 active:scale-95 shadow-sm" title="Access Point (Wi-Fi)">
+                    <i class="fa-solid fa-wifi"></i>
+                </button>
+
+                <!-- PC Desktop -->
+                <button draggable="true" ondragstart="handleDragStart(event, 'pc')" onclick="spawnDevice('pc')" class="w-9 h-9 rounded-xl bg-[#121a2d] hover:bg-amber-500/20 text-amber-400 border border-slate-700/50 flex items-center justify-center text-sm transition hover:scale-105 active:scale-95 shadow-sm" title="PC Desktop">
+                    <i class="fa-solid fa-desktop"></i>
+                </button>
+
+                <!-- Laptop -->
+                <button draggable="true" ondragstart="handleDragStart(event, 'laptop')" onclick="spawnDevice('laptop')" class="w-9 h-9 rounded-xl bg-[#121a2d] hover:bg-teal-500/20 text-teal-400 border border-slate-700/50 flex items-center justify-center text-sm transition hover:scale-105 active:scale-95 shadow-sm" title="Laptop">
+                    <i class="fa-solid fa-laptop"></i>
+                </button>
+
+                <!-- Cable Tool Button -->
+                <button id="cable-tool-btn" onclick="toggleCableTool()" class="h-9 px-2.5 rounded-xl bg-[#121a2d] text-cyan-400 border border-slate-700/50 flex items-center justify-center text-xs transition hover:scale-105 active:scale-95 shadow-sm relative gap-1.5" title="Mode Kabel UTP">
+                    <div id="cable-icon-box" class="flex items-center justify-center">
+                        <i class="fa-solid fa-plug text-xs"></i>
+                    </div>
+                    <span id="cable-status-badge" class="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-slate-800 text-slate-400 uppercase">OFF</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Canvas Workspace -->
+    <div class="flex-1 flex overflow-hidden relative">
+        <main id="workspace" 
+              ondrop="handleDrop(event)" 
+              ondragover="handleDragOver(event)"
+              ondragenter="handleDragEnter(event)"
+              ondragleave="handleDragLeave(event)"
+              onmousemove="handleCanvasMouseMove(event)"
+              class="flex-1 bg-grid relative overflow-y-auto overflow-x-hidden flex flex-col select-none transition-all h-full">
+            
+            <div class="min-h-[1600px] w-full relative flex flex-col flex-1">
+
+                <!-- SVG Cable Layer -->
+                <svg id="svg-layer" class="absolute inset-0 w-full h-full pointer-events-none z-0">
+                    <!-- Dynamic cables -->
+                </svg>
+
+                <!-- Dragging Cable Line Preview -->
+                <svg id="drag-line-layer" class="absolute inset-0 w-full h-full pointer-events-none z-20 hidden">
+                    <line id="drag-line" x1="0" y1="0" x2="0" y2="0" stroke="#38bdf8" stroke-width="3" stroke-dasharray="6,6" />
+                </svg>
+
+                <!-- Dynamic Network Nodes Container -->
+                <div id="nodes-container" class="absolute inset-0 z-10 pointer-events-auto">
+                    <!-- Placed nodes rendered here -->
+                </div>
+
+                <!-- Empty State Placeholder -->
+                <div id="empty-state" class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none opacity-40 text-slate-400">
+                    <i class="fa-solid fa-diagram-project text-6xl mb-3"></i>
+                    <p class="font-medium text-sm">Tarik Perangkat ke Kanvas Ini (atau Klik pada Perangkat Palette)</p>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Scenario Detail Popup Modal -->
+    <div id="modal-scenario" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative">
+            <button onclick="closeScenarioModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white transition">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+            <div class="flex items-center gap-3 mb-4 border-b border-slate-800 pb-3">
+                <div class="w-10 h-10 rounded-xl bg-blue-500/20 text-blue-400 flex items-center justify-center text-xl border border-blue-500/30">
+                    <i class="fa-solid fa-book-open"></i>
+                </div>
+                <div>
+                    <div id="scenario-modal-badge" class="text-[10px] uppercase tracking-wider font-bold text-blue-400">Detail Skenario</div>
+                    <h3 id="scenario-title" class="font-extrabold text-base text-white">Sandbox Mode (Bebas)</h3>
+                </div>
+            </div>
+
+            <div class="space-y-3 my-3 text-xs">
+                <div class="bg-slate-950/60 p-4 rounded-xl border border-slate-800 text-slate-300 leading-relaxed" id="scenario-story">
+                    Pilih skenario level di pojok kanan atas untuk memulai tantangan studi kasus jaringan komputer kehidupan sehari-hari!
+                </div>
+
+                <div id="scenario-reasoning-container" class="hidden bg-emerald-950/40 border border-emerald-500/30 rounded-xl p-3.5 text-emerald-300">
+                    <div class="font-bold text-emerald-400 flex items-center gap-2 mb-1">
+                        <i class="fa-solid fa-lightbulb text-emerald-400"></i>
+                        <span>Petunjuk Topologi Yang Cocok:</span>
+                    </div>
+                    <p id="scenario-reasoning" class="text-slate-300 text-[11px] leading-relaxed">
+                        Topologi Star: Hubungkan PC ke Switch Utama, lalu sambungkan ke Router ISP.
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex justify-end pt-3 border-t border-slate-800/80">
+                <button onclick="closeScenarioModal()" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs transition">
+                    Mengerti & Mulai
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Validation Result Modal -->
+    <div id="modal-val" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative">
+            <button onclick="closeModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white transition">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+            <div class="flex items-center justify-between mb-4 border-b border-slate-800 pb-3">
+                <div class="flex items-center gap-3">
+                    <div id="val-icon-bg" class="w-12 h-12 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-2xl border border-emerald-500/30">
+                        <i id="val-icon" class="fa-solid fa-circle-check"></i>
+                    </div>
+                    <div>
+                        <h3 id="val-title" class="font-extrabold text-lg text-white">Hasil Validasi Topologi</h3>
+                        <p id="val-subtitle" class="text-xs text-slate-400">Pemeriksaan keterhubungan & arsitektur</p>
+                    </div>
+                </div>
+                <div class="bg-slate-950 px-4 py-2 rounded-xl border border-slate-800 text-center">
+                    <div class="text-[9px] uppercase tracking-wider font-bold text-slate-400">Nilai Penalaran</div>
+                    <div id="val-score" class="text-xl font-extrabold text-amber-400">0/100</div>
+                </div>
+            </div>
+
+            <div id="val-checklist" class="space-y-2 max-h-60 overflow-y-auto my-4 p-3 bg-slate-950/60 rounded-xl border border-slate-800 text-xs">
+                <!-- Dynamic items -->
+            </div>
+
+            <div class="flex justify-end pt-2">
+                <button onclick="closeModal()" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition">
+                    Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="fixed bottom-6 right-6 bg-slate-900 border border-slate-700 text-slate-200 px-4 py-3 rounded-xl shadow-2xl text-xs font-semibold z-50 flex items-center gap-2 transform translate-y-20 opacity-0 transition-all duration-300">
+        <i id="toast-icon" class="fa-solid fa-circle-info text-blue-400"></i>
+        <span id="toast-msg">Pesan Notifikasi</span>
+    </div>
+
+    <script>
+        // --- Helper Utilities ---
+        function formatRupiah(amount) {
+            return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(amount);
+        }
+        window.formatRupiah = formatRupiah;
+
+        const DEVICE_SPECS = {
+            server: { name: 'Server', price: 6000000, icon: 'fa-server', color: 'indigo', maxPorts: 4 },
+            router: { name: 'Router', price: 3000000, icon: 'fa-globe', color: 'blue', maxPorts: 4 },
+            switch: { name: 'Switch', price: 2000000, icon: 'fa-network-wired', color: 'emerald', maxPorts: 8 },
+            ap:     { name: 'Access Point', price: 1500000, icon: 'fa-wifi', color: 'purple', maxPorts: 4 },
+            pc:     { name: 'PC Client', price: 3500000, icon: 'fa-desktop', color: 'amber', maxPorts: 1 },
+            laptop: { name: 'Laptop', price: 4000000, icon: 'fa-laptop', color: 'teal', maxPorts: 1 },
+            cable:  { name: 'Kabel UTP', price: 150000 }
+        };
+
+        // --- Global State Declarations ---
+        var currentLevelId = 0;
+        var currentActiveScenario = null;
+        var unlockedLevels = [0, 1];
+        var nodes = [];
+        var connections = [];
+        var isCableToolActive = false;
+        var cableStartPort = null;
+        var nodeCounter = 1;
+        var globalDraggedType = null;
+        var isSoundMuted = false;
+        var draggedNode = null;
+        var dragOffset = { x: 0, y: 0 };
+        var audioCtx = null;
+
+        // --- Core Utility Functions ---
+        function updateBudget() {
+            let total = 0;
+            nodes.forEach(n => {
+                const spec = DEVICE_SPECS[n.type];
+                if (spec) total += spec.price;
+            });
+            total += connections.length * DEVICE_SPECS.cable.price;
+            const usedDisplay = document.getElementById('used-display');
+            if (usedDisplay) usedDisplay.textContent = formatRupiah(total);
+        }
+        window.updateBudget = updateBudget;
+
+        function clearCanvas() {
+            nodes = [];
+            connections = [];
+            cableStartPort = null;
+            
+            const nodesContainer = document.getElementById('nodes-container');
+            const svgLayer = document.getElementById('svg-layer');
+            const dragLineLayer = document.getElementById('drag-line-layer');
+            const emptyState = document.getElementById('empty-state');
+
+            if (nodesContainer) nodesContainer.innerHTML = '';
+            if (svgLayer) svgLayer.innerHTML = '';
+            if (dragLineLayer) dragLineLayer.classList.add('hidden');
+            if (emptyState) emptyState.style.display = 'flex';
+            if (isCableToolActive) toggleCableTool();
+            
+            updateBudget();
+            playSound('delete');
+        }
+        window.clearCanvas = clearCanvas;
+
+        const LEVEL_SCENARIOS = {
+            0: [
+                {
+                    id: 0,
+                    variantIndex: 1,
+                    title: "Sandbox Mode (Eksplorasi Bebas)",
+                    story: "Di mode ini Anda bebas membangun topologi jaringan apa saja sesuai kreativitas Anda. Uji coba keterhubungan antar perangkat!",
+                    reasoning: "Hubungkan perangkat sesuai standar jaringan komputer.",
+                    targets: { min_pc: 1 }
+                }
+            ],
+            1: [
+                {
+                    id: 1,
+                    variantIndex: 1,
+                    title: "Level 1: Rumah 2 Lantai (V1 - Standard)",
+                    story: "Pak Budi ingin memasang jaringan rumah. Lantai 1 memiliki 2 PC Desktop yang butuh kabel terpusat. Lantai 2 memiliki 2 Laptop bergerak fleksibel lewat Wi-Fi. Semua perangkat harus bisa mengakses Internet dari Router ISP.",
+                    reasoning: "Topologi Star: 1 Router terhubung ke Switch (untuk PC Desktop) dan Access Point (untuk Wi-Fi Laptop).",
+                    targets: { min_router: 1, min_switch: 1, min_ap: 1, min_pc: 2, min_laptop: 2 }
+                },
+                {
+                    id: 1,
+                    variantIndex: 2,
+                    title: "Level 1: Studio Creative & Cafe Rumahan (V2)",
+                    story: "Mbak Dian membuka studio desain di rumah. Ruang kerja bawah membutuhkan 3 PC Client kabel LAN, sementara area santai butuh Wi-Fi untuk 2 Laptop. Ada 1 Server Lokal untuk file desain. Semua terhubung ke Router ISP.",
+                    reasoning: "Hubungkan 3 PC & 1 Server ke Switch Utama. Pasang Access Point untuk Laptop, lalu hubungkan Switch ke Router.",
+                    targets: { min_router: 1, min_switch: 1, min_ap: 1, min_server: 1, min_pc: 3, min_laptop: 2 }
+                },
+                {
+                    id: 1,
+                    variantIndex: 3,
+                    title: "Level 1: Rumah Smart Family (V3)",
+                    story: "Keluarga Maya memiliki 2 PC Gaming di kamar (membutuhkan kabel LAN stabil) dan 3 Laptop untuk anggota keluarga via Wi-Fi. Seluruh perangkat butuh koneksi internet dari 1 Gateway Router ISP.",
+                    reasoning: "Gunakan Switch terpusat untuk PC Gaming dan sambungkan Access Point untuk 3 Laptop ke Switch/Router.",
+                    targets: { min_router: 1, min_switch: 1, min_ap: 1, min_pc: 2, min_laptop: 3 }
+                },
+                {
+                    id: 1,
+                    variantIndex: 4,
+                    title: "Level 1: Home Office Arsitek (V4)",
+                    story: "Seorang arsitek membutuhkan 1 Server CAD Lokal, 2 PC Workstation berkecepatan tinggi via LAN, dan 1 Laptop klien via Wi-Fi. Seluruh sistem terkoneksi ke Router Internet utama.",
+                    reasoning: "Topologi Star: Hubungkan 2 PC & 1 Server CAD ke Switch, serta 1 Access Point untuk Laptop.",
+                    targets: { min_router: 1, min_switch: 1, min_ap: 1, min_server: 1, min_pc: 2, min_laptop: 1 }
+                },
+                {
+                    id: 1,
+                    variantIndex: 5,
+                    title: "Level 1: Villa & Guest House Rumahan (V5)",
+                    story: "Pemilik villa butuh jaringan terintegrasi: 1 PC Admin di resepsionis (LAN) dan 3 Laptop tamu yang terhubung via Wi-Fi dari Access Point. Semua terhubung ke Router Gateway.",
+                    reasoning: "Hubungkan PC Admin & Access Point ke Switch terpusat, lalu sambungkan Switch ke Router.",
+                    targets: { min_router: 1, min_switch: 1, min_ap: 1, min_pc: 1, min_laptop: 3 }
+                }
+            ],
+            2: [
+                {
+                    id: 2,
+                    variantIndex: 1,
+                    title: "Level 2: Lab Komputer Sekolah (V1 - Standard)",
+                    story: "Pak Guru Roni merancang Lab Komputer baru dengan 6 PC Client dan 1 Server Bahan Ajar. Semua PC harus dapat mengakses Server & Router Internet Sekolah secara cepat.",
+                    reasoning: "Topologi Star dengan Switch Terpusat mengisolasi collision domain dan menyediakan jalur cepat langsung ke Server & Router.",
+                    targets: { min_router: 1, min_switch: 1, min_server: 1, min_pc: 6 }
+                },
+                {
+                    id: 2,
+                    variantIndex: 2,
+                    title: "Level 2: Lab Multimedia High-Spec (V2)",
+                    story: "Lab Multimedia sekolah memiliki 8 PC Client rendering dan 1 Server Storage Video. Karena keterbatasan port atau pembagian zona, gunakan 2 Switch yang saling terhubung untuk menampung PC dan terhubung ke Router.",
+                    reasoning: "Gunakan 2 Switch yang saling terhubung untuk mendistribusikan 8 PC Client dan Server menuju Router ISP.",
+                    targets: { min_router: 1, min_switch: 2, min_server: 1, min_pc: 8, require_switch_link: true }
+                },
+                {
+                    id: 2,
+                    variantIndex: 3,
+                    title: "Level 2: Lab Ujian CBT & Server Cadangan (V3)",
+                    story: "Lab Ujian berbasis komputer memerlukan 5 PC Client dan 2 Server Utama (1 Server Utama + 1 Server Ujian Cadangan). Seluruhnya terhubung ke Switch terpusat dan Router Sekolah.",
+                    reasoning: "Hubungkan kedua Server dan 5 PC Client ke Switch pusat yang tersambung ke Router.",
+                    targets: { min_router: 1, min_switch: 1, min_server: 2, min_pc: 5 }
+                },
+                {
+                    id: 2,
+                    variantIndex: 4,
+                    title: "Level 2: Lab Bahasa & Audio digital (V4)",
+                    story: "Lab bahasa membutuhkan 4 PC Client stasioner dan 2 Laptop penguji. Laptop terhubung ke Wi-Fi Access Point, sedangkan PC dan 1 Server Audio terhubung langsung via kabel LAN Switch.",
+                    reasoning: "Integrasikan Switch (untuk PC & Server Audio) dan Access Point (untuk Laptop Penguji) ke Router.",
+                    targets: { min_router: 1, min_switch: 1, min_ap: 1, min_server: 1, min_pc: 4, min_laptop: 2 }
+                },
+                {
+                    id: 2,
+                    variantIndex: 5,
+                    title: "Level 2: Lab Olimpiade Sains (V5)",
+                    story: "Lab khusus kompetisi sains butuh 7 PC Client peserta dan 1 Server Soal Olimpiade. Semua PC dan Server harus terhubung ke Switch dan terhubung ke Router Pusat.",
+                    reasoning: "Topologi Star: Sambungkan 7 PC dan 1 Server ke Switch terpusat menuju Router.",
+                    targets: { min_router: 1, min_switch: 1, min_server: 1, min_pc: 7 }
+                }
+            ],
+            3: [
+                {
+                    id: 3,
+                    variantIndex: 1,
+                    title: "Level 3: Minimarket 24 Jam (V1 - Redundansi)",
+                    story: "Minimarket 'Segar Jaya' memiliki 3 Mesin Kasir (PC) dan 1 Server Transaksi. Sistem tidak boleh mati jika terjadi kerusakan pada salah satu Switch. Harus ada jalur cadangan (Redundancy) antar Switch!",
+                    reasoning: "Topologi Redundant/Mesh antar Switch (menghubungkan 2 Switch satu sama lain) mencegah Single Point of Failure.",
+                    targets: { min_router: 1, min_switch: 2, min_server: 1, min_pc: 3, require_switch_link: true }
+                },
+                {
+                    id: 3,
+                    variantIndex: 2,
+                    title: "Level 3: Supermarket Cabang Utama (V2)",
+                    story: "Supermarket besar memiliki 4 Mesin Kasir (PC) dan 2 Server (Server POS Kasir & Server Stok Barang). Jaringan menggunakan 2 Switch yang terhubung langsung satu sama lain demi redundansi.",
+                    reasoning: "Hubungkan 2 Switch secara langsung. Distribusikan Kasir dan kedua Server ke Switch menuju Router.",
+                    targets: { min_router: 1, min_switch: 2, min_server: 2, min_pc: 4, require_switch_link: true }
+                },
+                {
+                    id: 3,
+                    variantIndex: 3,
+                    title: "Level 3: Restoran Fast Food Drive-Thru (V3)",
+                    story: "Restoran 24 jam memiliki 3 PC Kasir, 1 Server Pesanan, dan 1 Access Point Wi-Fi untuk tablet pelayan. Jaringan menggunakan 2 Switch saling terhubung untuk fault-tolerance.",
+                    reasoning: "Pastikan Switch 1 dan Switch 2 saling terhubung (Redundansi), menyambungkan Kasir, Access Point, dan Server ke Router.",
+                    targets: { min_router: 1, min_switch: 2, min_ap: 1, min_server: 1, min_pc: 3, require_switch_link: true }
+                },
+                {
+                    id: 3,
+                    variantIndex: 4,
+                    title: "Level 3: Apotek & Pharmacy 24 Jam (V4)",
+                    story: "Apotek 24 jam memiliki 4 PC Kasir/Resep dan 1 Server Database Obat. Demi keamanan jaringan nonstop, gunakan 2 Switch yang saling terhubung langsung ke Router.",
+                    reasoning: "Koneksikan Switch A ke Switch B untuk link cadangan, hubungkan seluruh PC Kasir dan Server Obat ke jaringan.",
+                    targets: { min_router: 1, min_switch: 2, min_server: 1, min_pc: 4, require_switch_link: true }
+                },
+                {
+                    id: 3,
+                    variantIndex: 5,
+                    title: "Level 3: SPBU & Rest Area 24 Jam (V5)",
+                    story: "SPBU 24 jam memiliki 3 PC Kasir pompa/minimarket, 2 Server Sistem Tangki, serta 1 Access Point supervisor. Butuh 2 Switch saling terhubung untuk menjamin koneksi nonstop.",
+                    reasoning: "Bangun tautan antar Switch (Redundansi Switch-to-Switch) untuk mengamankan transaksi SPBU ke Router.",
+                    targets: { min_router: 1, min_switch: 2, min_ap: 1, min_server: 2, min_pc: 3, require_switch_link: true }
+                }
+            ],
+            4: [
+                {
+                    id: 4,
+                    variantIndex: 1,
+                    title: "Level 4: Kantor Cabang 2 Lantai (V1 - Tree)",
+                    story: "Kantor 2 lantai membutuhkan pembagian jaringan: Lantai 1 (3 PC Divisi Keuangan) dan Lantai 2 (3 PC Divisi IT + 1 Access Point). Setiap lantai butuh Switch Distribusi sendiri yang tersambung ke 1 Core Switch Utama di Ruang Server (terhubung ke Server & Router).",
+                    reasoning: "Topologi Hirarki (Tree): Pasang 3 Switch (2 Distribusi + 1 Core Switch). Hubungkan Switch Distribusi ke Core Switch.",
+                    targets: { min_router: 1, min_switch: 3, min_server: 1, min_pc: 6, min_ap: 1 }
+                },
+                {
+                    id: 4,
+                    variantIndex: 2,
+                    title: "Level 4: Kantor Startup Tech 3 Lantai (V2)",
+                    story: "Startup berkembang memiliki 3 lantai gedung. Tiap lantai punya 2 PC Client. Lantai 3 dilengkapi 2 Access Point untuk tim mobile. Semua lantai dihubungkan via 3 Switch ke 2 Server Database di ruang Core & Router Internet.",
+                    reasoning: "Topologi Tree: Sambungkan 3 Switch antar-lantai ke Server & Router Utama.",
+                    targets: { min_router: 1, min_switch: 3, min_server: 2, min_pc: 6, min_ap: 2 }
+                },
+                {
+                    id: 4,
+                    variantIndex: 3,
+                    title: "Level 4: Instansi Pemerintah Daerah (V3)",
+                    story: "Gedung dinas membutuhkan 8 PC Client terbagi di beberapa bidang dan 1 Access Point tamu. Membutuhkan 3 Switch terhirarki dan 2 Server Pelayanan Publik yang terhubung ke Router.",
+                    reasoning: "Rancang struktur Hirarki (Tree) menggunakan 3 Switch untuk menghubungkan 8 PC, 2 Server, dan Access Point ke Router.",
+                    targets: { min_router: 1, min_switch: 3, min_server: 2, min_pc: 8, min_ap: 1 }
+                },
+                {
+                    id: 4,
+                    variantIndex: 4,
+                    title: "Level 4: Perusahaan Logistik & Ekspedisi (V4)",
+                    story: "Pusat logistik memiliki 8 PC Kasir/Gudang dan 2 Access Point scanner barcode. Membutuhkan 4 Switch terdistribusi (1 Core + 3 Akses) yang terhubung ke 1 Server Utama & Router.",
+                    reasoning: "Topologi Tree 4 Switch: Hubungkan Switch Akses ke Core Switch pusat.",
+                    targets: { min_router: 1, min_switch: 4, min_server: 1, min_pc: 8, min_ap: 2 }
+                },
+                {
+                    id: 4,
+                    variantIndex: 5,
+                    title: "Level 4: Agensi Iklan & Media Digital (V5)",
+                    story: "Agensi kreatif memiliki 6 PC Editor, 2 Laptop Klien via Wi-Fi (2 AP), 2 Server Render Media, 3 Switch Hirarki, dan 1 Router Gateway.",
+                    reasoning: "Hubungkan 3 Switch secara hirarki untuk mendistribusikan trafik render media ke Server dan Router.",
+                    targets: { min_router: 1, min_switch: 3, min_server: 2, min_pc: 6, min_ap: 2 }
+                }
+            ],
+            5: [
+                {
+                    id: 5,
+                    variantIndex: 1,
+                    title: "Level 5: Kampus & Data Center (V1 - High Availability)",
+                    story: "Universitas Cerdas merancang jaringan Kampus Utama. Membutuhkan 2 Router Gateway (Dual ISP Utama & Backup), 2 Server (Akademik & Database), 2 Switch Utama saling terhubung (Mesh Redundant), 4 PC Admin, dan 2 Access Point Mahasiswa.",
+                    reasoning: "Topologi Hybrid Mesh-Star menggabungkan redundansi penuh di layer Core Switch & Gateway Router.",
+                    targets: { min_router: 2, min_switch: 2, min_server: 2, min_pc: 4, min_ap: 2, require_switch_link: true }
+                },
+                {
+                    id: 5,
+                    variantIndex: 2,
+                    title: "Level 5: Rumah Sakit & Server Rekam Medis (V2)",
+                    story: "Rumah Sakit Darurat butuh koneksi tanpa henti. Gunakan 2 Router Redundant (Main & Failover), 3 Server (Rekam Medis, Farmasi, Lab), 3 Switch saling terhubung, 6 PC Dokter, dan 2 Access Point Alat Medis.",
+                    reasoning: "Pastikan Switch terhubung satu sama lain untuk jalur cadangan darurat (Redundansi) menuju 2 Router Gateway.",
+                    targets: { min_router: 2, min_switch: 3, min_server: 3, min_pc: 6, min_ap: 2, require_switch_link: true }
+                },
+                {
+                    id: 5,
+                    variantIndex: 3,
+                    title: "Level 5: Financial Center & Bank Utama (V3)",
+                    story: "Bank Cabang Utama membutuhkan keandalan tingkat tinggi: 2 Router ISP Cadangan, 3 Server Transaksi Terenkripsi, 2 Switch Redundant terhubung langsung, 5 PC Teller, dan 1 AP Mobile Banking.",
+                    reasoning: "Hubungkan 2 Switch secara langsung, sambungkan 2 Router ISP, 3 Server, dan seluruh Client.",
+                    targets: { min_router: 2, min_switch: 2, min_server: 3, min_pc: 5, min_ap: 1, require_switch_link: true }
+                },
+                {
+                    id: 5,
+                    variantIndex: 4,
+                    title: "Level 5: Cloud Data Center Provider (V4)",
+                    story: "Penyedia Cloud membutuhkan High Availability: 2 Router Edge, 4 Server Cloud, 3 Switch Core saling terhubung, 4 PC Monitoring, dan 2 Access Point Teknisi.",
+                    reasoning: "Terapkan jalur redundansi antar Switch untuk menjamin ketersediaan 4 Server Cloud dan Dual Router.",
+                    targets: { min_router: 2, min_switch: 3, min_server: 4, min_pc: 4, min_ap: 2, require_switch_link: true }
+                },
+                {
+                    id: 5,
+                    variantIndex: 5,
+                    title: "Level 5: Smart Campus & Library Hub (V5)",
+                    story: "Perpustakaan digital kampus butuh 2 Router Gateway ISP, 2 Server Katalog E-Book, 3 Switch Terdistribusi (dengan redundansi switch link), 6 PC Katalog, dan 4 Access Point Mahasiswa.",
+                    reasoning: "Bangun topologi enterprise dengan 2 Router, 3 Switch Redundant, 2 Server, 6 PC, dan 4 AP.",
+                    targets: { min_router: 2, min_switch: 3, min_server: 2, min_pc: 6, min_ap: 4, require_switch_link: true }
+                }
+            ]
+        };
+
+        // --- Web Audio Synthesizer ---
+        function playSound(type) {
+            if (isSoundMuted) return;
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                const now = audioCtx.currentTime;
+
+                if (type === 'add') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(440, now);
+                    osc.frequency.exponentialRampToValueAtTime(880, now + 0.15);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.15);
+                    osc.start(now);
+                    osc.stop(now + 0.15);
+                } else if (type === 'connect') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(587.33, now);
+                    osc.frequency.setValueAtTime(880, now + 0.08);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.2);
+                    osc.start(now);
+                    osc.stop(now + 0.2);
+                } else if (type === 'delete') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(300, now);
+                    osc.frequency.exponentialRampToValueAtTime(120, now + 0.15);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.15);
+                    osc.start(now);
+                    osc.stop(now + 0.15);
+                } else if (type === 'success') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(523.25, now);
+                    osc.frequency.setValueAtTime(659.25, now + 0.1);
+                    osc.frequency.setValueAtTime(783.99, now + 0.2);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.4);
+                    osc.start(now);
+                    osc.stop(now + 0.4);
+                } else if (type === 'error') {
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.setValueAtTime(180, now + 0.12);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.3);
+                    osc.start(now);
+                    osc.stop(now + 0.3);
+                }
+            } catch (err) {
+                console.warn("Audio Context Error:", err);
+            }
+        }
+
+        function toggleSound() {
+            isSoundMuted = !isSoundMuted;
+            const icon = document.getElementById('sound-icon');
+            if (isSoundMuted) {
+                icon.className = "fa-solid fa-volume-xmark text-rose-400 text-xs";
+                showToast("Suara Diheningkan");
+            } else {
+                icon.className = "fa-solid fa-volume-high text-slate-300 text-xs";
+                playSound('add');
+                showToast("Suara Diaktifkan");
+            }
+        }
+
+        function toggleFullscreen() {
+            const icon = document.getElementById('fullscreen-icon');
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().then(() => {
+                    icon.className = "fa-solid fa-compress text-xs";
+                    showToast("Layar Penuh Aktif");
+                }).catch(err => {
+                    showToast("Gagal masuk ke Layar Penuh");
+                });
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen().then(() => {
+                        icon.className = "fa-solid fa-expand text-xs";
+                        showToast("Layar Penuh Nonaktif");
+                    });
+                }
+            }
+        }
+
+        // --- Scenario Popup Modal Controls ---
+        function openScenarioModal() {
+            const modal = document.getElementById('modal-scenario');
+            if (modal) modal.classList.remove('hidden');
+            playSound('add');
+        }
+        window.openScenarioModal = openScenarioModal;
+
+        function closeScenarioModal() {
+            const modal = document.getElementById('modal-scenario');
+            if (modal) modal.classList.add('hidden');
+        }
+        window.closeScenarioModal = closeScenarioModal;
+
+        // --- Device Spawning & Rendering ---
+        function spawnDevice(type, x, y) {
+            const spec = DEVICE_SPECS[type];
+            if (!spec) return;
+
+            const workspace = document.getElementById('workspace');
+            const rect = workspace.getBoundingClientRect();
+            
+            if (x === undefined || y === undefined) {
+                x = workspace.scrollLeft + (rect.width / 2) - 60;
+                y = workspace.scrollTop + 100 + ((nodes.length * 40) % 240);
+            }
+
+            const id = 'node_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+            const nodeObj = {
+                id: id,
+                type: type,
+                name: `${spec.name} ${nodeCounter++}`,
+                x: Math.max(10, Math.min(x, workspace.clientWidth - 150)),
+                y: Math.max(10, y)
+            };
+
+            nodes.push(nodeObj);
+            document.getElementById('empty-state').style.display = 'none';
+            renderNodeUI(nodeObj);
+            updateBudget();
+            playSound('add');
+            showToast(`${spec.name} ditambahkan ke kanvas`);
+        }
+
+        function renderNodeUI(nodeObj) {
+            const spec = DEVICE_SPECS[nodeObj.type];
+            const container = document.getElementById('nodes-container');
+            
+            const nodeEl = document.createElement('div');
+            nodeEl.id = nodeObj.id;
+            nodeEl.style.left = `${nodeObj.x}px`;
+            nodeEl.style.top = `${nodeObj.y}px`;
+            nodeEl.className = `absolute bg-[#0b101e]/90 border border-slate-800 hover:border-${spec.color}-500/80 rounded-2xl p-3 shadow-xl backdrop-blur-md w-36 sm:w-40 cursor-grab active:cursor-grabbing node-pop z-10 transition-shadow`;
+
+            let html = `
+                <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-800 pointer-events-none">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid ${spec.icon} text-${spec.color}-400 text-sm"></i>
+                        <span class="font-extrabold text-[11px] text-slate-200 truncate max-w-[80px]">${nodeObj.name}</span>
+                    </div>
+                    <button onclick="deleteNode('${nodeObj.id}')" class="pointer-events-auto text-slate-500 hover:text-rose-400 p-1 transition" title="Hapus Perangkat">
+                        <i class="fa-solid fa-trash-can text-xs"></i>
+                    </button>
+                </div>
+                <div class="text-[9px] text-slate-400 mb-2 font-medium flex justify-between pointer-events-none">
+                    <span>${spec.name}</span>
+                    <span class="text-${spec.color}-400 font-bold">${spec.maxPorts} Port</span>
+                </div>
+                <div class="grid grid-cols-4 gap-1.5 pt-1">
+            `;
+
+            for (let i = 0; i < spec.maxPorts; i++) {
+                html += `
+                    <div id="${nodeObj.id}_port_${i}" 
+                         onclick="onPortClick('${nodeObj.id}', ${i})"
+                         class="port-hover w-6 h-6 rounded-md bg-slate-800/80 border border-slate-700/80 flex items-center justify-center text-[9px] font-bold text-slate-400 hover:bg-${spec.color}-500 hover:text-white hover:border-${spec.color}-400 transition cursor-pointer"
+                         title="Port LAN ${i + 1}">
+                        ${i + 1}
+                    </div>
+                `;
+            }
+
+            html += `</div>`;
+            nodeEl.innerHTML = html;
+
+            nodeEl.addEventListener('mousedown', (e) => startNodeDrag(e, nodeObj.id));
+            nodeEl.addEventListener('touchstart', (e) => startNodeDrag(e, nodeObj.id), { passive: false });
+
+            container.appendChild(nodeEl);
+        }
+
+        function deleteNode(nodeId) {
+            connections = connections.filter(c => c.fromNodeId !== nodeId && c.toNodeId !== nodeId);
+            nodes = nodes.filter(n => n.id !== nodeId);
+
+            const el = document.getElementById(nodeId);
+            if (el) el.remove();
+
+            if (nodes.length === 0) {
+                document.getElementById('empty-state').style.display = 'flex';
+            }
+
+            renderCables();
+            updateBudget();
+            playSound('delete');
+            showToast("Perangkat dihapus");
+        }
+
+        function startNodeDrag(e, nodeId) {
+            if (e.target.closest('button') || e.target.closest('[id*="_port_"]')) return;
+            
+            draggedNode = nodes.find(n => n.id === nodeId);
+            if (!draggedNode) return;
+
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+            const workspace = document.getElementById('workspace');
+            const wsRect = workspace.getBoundingClientRect();
+
+            dragOffset.x = clientX - wsRect.left + workspace.scrollLeft - draggedNode.x;
+            dragOffset.y = clientY - wsRect.top + workspace.scrollTop - draggedNode.y;
+
+            window.addEventListener('mousemove', onNodeDrag);
+            window.addEventListener('mouseup', stopNodeDrag);
+            window.addEventListener('touchmove', onNodeDrag, { passive: false });
+            window.addEventListener('touchend', stopNodeDrag);
+        }
+
+        function onNodeDrag(e) {
+            if (!draggedNode) return;
+            if (e.cancelable) e.preventDefault();
+
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+            const workspace = document.getElementById('workspace');
+            const wsRect = workspace.getBoundingClientRect();
+
+            let newX = clientX - wsRect.left + workspace.scrollLeft - dragOffset.x;
+            let newY = clientY - wsRect.top + workspace.scrollTop - dragOffset.y;
+
+            newX = Math.max(10, Math.min(newX, workspace.clientWidth - 160));
+            newY = Math.max(10, newY);
+
+            draggedNode.x = newX;
+            draggedNode.y = newY;
+
+            const nodeEl = document.getElementById(draggedNode.id);
+            if (nodeEl) {
+                nodeEl.style.left = `${newX}px`;
+                nodeEl.style.top = `${newY}px`;
+            }
+
+            renderCables();
+        }
+
+        function stopNodeDrag() {
+            draggedNode = null;
+            window.removeEventListener('mousemove', onNodeDrag);
+            window.removeEventListener('mouseup', stopNodeDrag);
+            window.removeEventListener('touchmove', onNodeDrag);
+            window.removeEventListener('touchend', stopNodeDrag);
+        }
+
+        function handleDragStart(e, type) {
+            globalDraggedType = type;
+            e.dataTransfer.setData('text/plain', type);
+            e.dataTransfer.dropEffect = 'copy';
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+        }
+
+        function handleDragEnter(e) {
+            e.preventDefault();
+            document.getElementById('workspace').classList.add('drag-over-canvas');
+        }
+
+        function handleDragLeave(e) {
+            const workspace = document.getElementById('workspace');
+            if (!workspace.contains(e.relatedTarget)) {
+                workspace.classList.remove('drag-over-canvas');
+            }
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            const workspace = document.getElementById('workspace');
+            workspace.classList.remove('drag-over-canvas');
+
+            let type = e.dataTransfer.getData('text/plain') || globalDraggedType;
+            if (!type || !DEVICE_SPECS[type]) return;
+
+            const wsRect = workspace.getBoundingClientRect();
+            const x = e.clientX - wsRect.left + workspace.scrollLeft - 70;
+            const y = e.clientY - wsRect.top + workspace.scrollTop - 40;
+
+            spawnDevice(type, x, y);
+            globalDraggedType = null;
+        }
+
+        function toggleCableTool() {
+            isCableToolActive = !isCableToolActive;
+            const btn = document.getElementById('cable-tool-btn');
+            const badge = document.getElementById('cable-status-badge');
+
+            if (isCableToolActive) {
+                if (btn) btn.className = "h-9 px-2.5 rounded-xl bg-cyan-500 text-slate-950 border border-cyan-400 flex items-center justify-center text-xs transition hover:scale-105 active:scale-95 shadow-lg shadow-cyan-500/30 font-bold relative gap-1.5";
+                if (badge) {
+                    badge.className = "text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-slate-950 text-cyan-400 uppercase animate-pulse border border-cyan-400";
+                    badge.textContent = "ON";
+                }
+                showToast("Mode Kabel Aktif: Klik 2 Port untuk Menghubungkan");
+            } else {
+                if (btn) btn.className = "h-9 px-2.5 rounded-xl bg-[#121a2d] text-cyan-400 border border-slate-700/50 flex items-center justify-center text-xs transition hover:scale-105 active:scale-95 shadow-sm relative gap-1.5";
+                if (badge) {
+                    badge.className = "text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-slate-800 text-slate-400 uppercase";
+                    badge.textContent = "OFF";
+                }
+                cableStartPort = null;
+                const dragLineLayer = document.getElementById('drag-line-layer');
+                if (dragLineLayer) dragLineLayer.classList.add('hidden');
+            }
+        }
+
+        function getPortCoordinates(nodeId, portIdx) {
+            const portEl = document.getElementById(`${nodeId}_port_${portIdx}`);
+            const workspace = document.getElementById('workspace');
+
+            if (!portEl || !workspace) return { x: 0, y: 0 };
+
+            const pRect = portEl.getBoundingClientRect();
+            const wRect = workspace.getBoundingClientRect();
+
+            return {
+                x: pRect.left - wRect.left + workspace.scrollLeft + (pRect.width / 2),
+                y: pRect.top - wRect.top + workspace.scrollTop + (pRect.height / 2)
+            };
+        }
+
+        function onPortClick(nodeId, portIdx) {
+            const portEl = document.getElementById(`${nodeId}_port_${portIdx}`);
+
+            const isUsed = connections.some(c => 
+                (c.fromNodeId === nodeId && c.fromPort === portIdx) || 
+                (c.toNodeId === nodeId && c.toPort === portIdx)
+            );
+
+            if (isUsed) {
+                showToast("⚠️ Port ini sudah terhubung kabel!");
+                playSound('error');
+                return;
+            }
+
+            if (!isCableToolActive) {
+                toggleCableTool();
+            }
+
+            const coords = getPortCoordinates(nodeId, portIdx);
+
+            if (!cableStartPort) {
+                cableStartPort = { nodeId, portIdx, x: coords.x, y: coords.y };
+                portEl.classList.add('ring-2', 'ring-cyan-400', 'bg-cyan-500', 'text-slate-950');
+                showToast("Pilih Port kedua untuk menyelesaikan koneksi kabel");
+                playSound('add');
+            } else {
+                if (cableStartPort.nodeId === nodeId && cableStartPort.portIdx === portIdx) {
+                    showToast("Harus memilih port yang berbeda!");
+                    return;
+                }
+
+                const connId = 'conn_' + Date.now();
+                connections.push({
+                    id: connId,
+                    fromNodeId: cableStartPort.nodeId,
+                    fromPort: cableStartPort.portIdx,
+                    toNodeId: nodeId,
+                    toPort: portIdx
+                });
+
+                const firstPortEl = document.getElementById(`${cableStartPort.nodeId}_port_${cableStartPort.portIdx}`);
+                if (firstPortEl) firstPortEl.classList.remove('ring-2', 'ring-cyan-400', 'bg-cyan-500', 'text-slate-950');
+
+                cableStartPort = null;
+                document.getElementById('drag-line-layer').classList.add('hidden');
+                
+                renderCables();
+                updateBudget();
+                playSound('connect');
+                showToast("Kabel UTP Terhubung!");
+            }
+        }
+
+        function handleCanvasMouseMove(e) {
+            if (!cableStartPort || !isCableToolActive) return;
+
+            const workspace = document.getElementById('workspace');
+            const wRect = workspace.getBoundingClientRect();
+
+            const mouseX = e.clientX - wRect.left + workspace.scrollLeft;
+            const mouseY = e.clientY - wRect.top + workspace.scrollTop;
+
+            const dragLineLayer = document.getElementById('drag-line-layer');
+            const dragLine = document.getElementById('drag-line');
+
+            dragLineLayer.classList.remove('hidden');
+            dragLine.setAttribute('x1', cableStartPort.x);
+            dragLine.setAttribute('y1', cableStartPort.y);
+            dragLine.setAttribute('x2', mouseX);
+            dragLine.setAttribute('y2', mouseY);
+        }
+
+        function deleteCable(connId) {
+            connections = connections.filter(c => c.id !== connId);
+            renderCables();
+            updateBudget();
+            playSound('delete');
+            showToast("Kabel UTP Dilepas");
+        }
+
+        function renderCables() {
+            const svgLayer = document.getElementById('svg-layer');
+            svgLayer.innerHTML = '';
+
+            connections.forEach(conn => {
+                const start = getPortCoordinates(conn.fromNodeId, conn.fromPort);
+                const end = getPortCoordinates(conn.toNodeId, conn.toPort);
+
+                const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
+                
+                const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+                line.setAttribute('x1', start.x);
+                line.setAttribute('y1', start.y);
+                line.setAttribute('x2', end.x);
+                line.setAttribute('y2', end.y);
+                line.setAttribute('stroke', '#38bdf8');
+                line.setAttribute('stroke-width', '3.5');
+                line.setAttribute('class', 'cable-line pointer-events-auto');
+                line.onclick = () => deleteCable(conn.id);
+
+                const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
+                title.textContent = "Klik untuk melepaskan kabel ini";
+                line.appendChild(title);
+
+                group.appendChild(line);
+                svgLayer.appendChild(group);
+            });
+        }
+
+        function updateLevelDropdownUI() {
+            const levelSelect = document.getElementById('level-select');
+            for (let i = 1; i <= 5; i++) {
+                const opt = document.getElementById(`opt-lvl-${i}`);
+                if (opt) {
+                    if (unlockedLevels.includes(i)) {
+                        opt.disabled = false;
+                        opt.textContent = `🔓 Level ${i}: ${getScenarioCategoryName(i)}`;
+                    } else {
+                        opt.disabled = true;
+                        opt.textContent = `🔒 Level ${i}: ${getScenarioCategoryName(i)} (Terkunci)`;
+                    }
+                }
+            }
+            levelSelect.value = currentLevelId;
+        }
+
+        function getScenarioCategoryName(levelId) {
+            switch(levelId) {
+                case 1: return "Rumah & Small Office (5 Variasi)";
+                case 2: return "Lab Komputer Sekolah (5 Variasi)";
+                case 3: return "Kasir & Retail 24 Jam (5 Variasi)";
+                case 4: return "Kantor 2-3 Lantai Tree (5 Variasi)";
+                case 5: return "Kampus & Data Center HA (5 Variasi)";
+                default: return "Sandbox";
+            }
+        }
+
+        function changeLevel(levelId, forceRandom = true, autoOpenModal = true) {
+            levelId = parseInt(levelId);
+            if (!unlockedLevels.includes(levelId)) {
+                showToast("🔒 Selesaikan level sebelumnya untuk membuka level ini!");
+                updateLevelDropdownUI();
+                return;
+            }
+
+            currentLevelId = levelId;
+            const variants = LEVEL_SCENARIOS[currentLevelId] || LEVEL_SCENARIOS[0];
+
+            if (forceRandom || !currentActiveScenario || currentActiveScenario.id !== currentLevelId) {
+                const randomIndex = Math.floor(Math.random() * variants.length);
+                currentActiveScenario = variants[randomIndex];
+            }
+
+            const scenario = currentActiveScenario;
+
+            const titleEl = document.getElementById('scenario-title');
+            const storyEl = document.getElementById('scenario-story');
+            const reasoningEl = document.getElementById('scenario-reasoning');
+            const modeDisplayEl = document.getElementById('mode-display');
+            const modalBadgeEl = document.getElementById('scenario-modal-badge');
+
+            if (titleEl) titleEl.textContent = scenario.title;
+            if (storyEl) storyEl.textContent = scenario.story;
+            if (reasoningEl) reasoningEl.textContent = scenario.reasoning;
+            if (modalBadgeEl) modalBadgeEl.textContent = currentLevelId === 0 ? "Detail Mode Sandbox" : `Skenario Level ${currentLevelId}`;
+
+            const reasoningContainer = document.getElementById('scenario-reasoning-container');
+            if (reasoningContainer) {
+                if (currentLevelId === 1) {
+                    reasoningContainer.classList.remove('hidden');
+                } else {
+                    reasoningContainer.classList.add('hidden');
+                }
+            }
+
+            if (modeDisplayEl) {
+                modeDisplayEl.textContent = currentLevelId === 0 ? "Sandbox Mode" : `Level ${currentLevelId}`;
+            }
+
+            clearCanvas();
+            showToast(`Skenario Dimuat: ${scenario.title}`);
+
+            if (autoOpenModal) {
+                openScenarioModal();
+            }
+        }
+        window.changeLevel = changeLevel;
+
+        function checkValidation() {
+            evaluateScenario(currentActiveScenario);
+        }
+
+        function evaluateScenario(scenario) {
+            const checklist = [];
+            let isValid = true;
+            const t = scenario.targets;
+
+            const pcNodes = nodes.filter(n => n.type === 'pc');
+            const laptopNodes = nodes.filter(n => n.type === 'laptop');
+            const switchNodes = nodes.filter(n => n.type === 'switch');
+            const routerNodes = nodes.filter(n => n.type === 'router');
+            const apNodes = nodes.filter(n => n.type === 'ap');
+            const serverNodes = nodes.filter(n => n.type === 'server');
+
+            if (t.min_router) {
+                if (routerNodes.length >= t.min_router) {
+                    checklist.push({ ok: true, text: `Router Gateway mencukupi (${routerNodes.length}/${t.min_router} unit)` });
+                } else {
+                    checklist.push({ ok: false, text: `Kekurangan Router: butuh ${t.min_router} unit` });
+                    isValid = false;
+                }
+            }
+
+            if (t.min_switch) {
+                if (switchNodes.length >= t.min_switch) {
+                    checklist.push({ ok: true, text: `Switch mencukupi (${switchNodes.length}/${t.min_switch} unit)` });
+                } else {
+                    checklist.push({ ok: false, text: `Kekurangan Switch: butuh ${t.min_switch} unit` });
+                    isValid = false;
+                }
+            }
+
+            if (t.min_server) {
+                if (serverNodes.length >= t.min_server) {
+                    checklist.push({ ok: true, text: `Server Lokal mencukupi (${serverNodes.length}/${t.min_server} unit)` });
+                } else {
+                    checklist.push({ ok: false, text: `Kekurangan Server: butuh ${t.min_server} unit` });
+                    isValid = false;
+                }
+            }
+
+            if (t.min_pc) {
+                if (pcNodes.length >= t.min_pc) {
+                    checklist.push({ ok: true, text: `PC Client mencukupi (${pcNodes.length}/${t.min_pc} unit)` });
+                } else {
+                    checklist.push({ ok: false, text: `Minimal ${t.min_pc} PC Client di kanvas.` });
+                    isValid = false;
+                }
+            }
+
+            if (t.min_laptop) {
+                if (laptopNodes.length >= t.min_laptop) {
+                    checklist.push({ ok: true, text: `Laptop Client mencukupi (${laptopNodes.length}/${t.min_laptop} unit)` });
+                } else {
+                    checklist.push({ ok: false, text: `Butuh ${t.min_laptop} Laptop Client.` });
+                    isValid = false;
+                }
+            }
+
+            if (t.min_ap) {
+                if (apNodes.length >= t.min_ap) {
+                    checklist.push({ ok: true, text: `Access Point (Wi-Fi) mencukupi (${apNodes.length}/${t.min_ap} unit)` });
+                } else {
+                    checklist.push({ ok: false, text: `Butuh ${t.min_ap} Access Point.` });
+                    isValid = false;
+                }
+            }
+
+            const adj = {};
+            nodes.forEach(n => adj[n.id] = []);
+            connections.forEach(c => {
+                adj[c.fromNodeId].push(c.toNodeId);
+                adj[c.toNodeId].push(c.fromNodeId);
+            });
+
+            function hasPathToType(startId, targetType) {
+                const visited = new Set();
+                const queue = [startId];
+                visited.add(startId);
+
+                while (queue.length > 0) {
+                    const curr = queue.shift();
+                    const currNode = nodes.find(n => n.id === curr);
+
+                    if (currNode && currNode.type === targetType && curr !== startId) {
+                        return true;
+                    }
+
+                    for (const neighbor of (adj[curr] || [])) {
+                        if (!visited.has(neighbor)) {
+                            visited.add(neighbor);
+                            queue.push(neighbor);
+                        }
+                    }
+                }
+                return false;
+            }
+
+            if (pcNodes.length > 0) {
+                let unconnectedPCs = 0;
+                pcNodes.forEach(pc => {
+                    if (!hasPathToType(pc.id, 'switch')) unconnectedPCs++;
+                });
+
+                if (unconnectedPCs === 0) {
+                    checklist.push({ ok: true, text: 'Semua PC Client terhubung ke Switch!' });
+                } else {
+                    checklist.push({ ok: false, text: `${unconnectedPCs} PC Client belum terhubung ke Switch.` });
+                    isValid = false;
+                }
+            }
+
+            if (laptopNodes.length > 0) {
+                let unconnectedLaptops = 0;
+                laptopNodes.forEach(lap => {
+                    if (!hasPathToType(lap.id, 'ap') && !hasPathToType(lap.id, 'switch')) unconnectedLaptops++;
+                });
+                if (unconnectedLaptops === 0) {
+                    checklist.push({ ok: true, text: 'Semua Laptop terhubung ke Access Point / Switch.' });
+                } else {
+                    checklist.push({ ok: false, text: `${unconnectedLaptops} Laptop belum terhubung ke Access Point / Switch.` });
+                    isValid = false;
+                }
+            }
+
+            if (serverNodes.length > 0) {
+                let unconnectedServers = 0;
+                serverNodes.forEach(srv => {
+                    if (!hasPathToType(srv.id, 'switch')) unconnectedServers++;
+                });
+                if (unconnectedServers === 0) {
+                    checklist.push({ ok: true, text: 'Server Lokal terhubung ke Switch terpusat.' });
+                } else {
+                    checklist.push({ ok: false, text: 'Server belum terhubung ke Switch.' });
+                    isValid = false;
+                }
+            }
+
+            if (switchNodes.length > 0 && routerNodes.length > 0) {
+                let switchConnectedToRouter = false;
+                switchNodes.forEach(sw => {
+                    if (hasPathToType(sw.id, 'router')) switchConnectedToRouter = true;
+                });
+
+                if (switchConnectedToRouter) {
+                    checklist.push({ ok: true, text: 'Switch terhubung ke Router Gateway (Akses Internet OK).' });
+                } else {
+                    checklist.push({ ok: false, text: 'Jaringan Switch belum terhubung ke Router Gateway.' });
+                    isValid = false;
+                }
+            }
+
+            if (t.require_switch_link) {
+                let switchesLinked = false;
+                connections.forEach(c => {
+                    const nA = nodes.find(n => n.id === c.fromNodeId);
+                    const nB = nodes.find(n => n.id === c.toNodeId);
+                    if (nA && nB && nA.type === 'switch' && nB.type === 'switch') {
+                        switchesLinked = true;
+                    }
+                });
+
+                if (switchesLinked) {
+                    checklist.push({ ok: true, text: 'Redundansi Aktif: Switch terhubung langsung ke Switch lain.' });
+                } else {
+                    checklist.push({ ok: false, text: 'Perlu Redundansi: Hubungkan Switch 1 ke Switch 2 secara langsung!' });
+                    isValid = false;
+                }
+            }
+
+            const passedCount = checklist.filter(item => item.ok).length;
+            const totalCount = checklist.length;
+            const calculatedScore = totalCount > 0 ? Math.round((passedCount / totalCount) * 100) : 0;
+
+            if (isValid && currentLevelId > 0 && currentLevelId < 5) {
+                const nextLevel = currentLevelId + 1;
+                if (!unlockedLevels.includes(nextLevel)) {
+                    unlockedLevels.push(nextLevel);
+                    updateLevelDropdownUI();
+                    showToast(`🎉 Selamat! Level ${nextLevel} Telah Terbuka!`);
+                }
+            }
+
+            showModal(isValid, checklist, calculatedScore);
+        }
+
+        function showModal(isValid, checklist, score) {
+            const modal = document.getElementById('modal-val');
+            const iconBg = document.getElementById('val-icon-bg');
+            const icon = document.getElementById('val-icon');
+            const title = document.getElementById('val-title');
+            const scoreDisplay = document.getElementById('val-score');
+            const listContainer = document.getElementById('val-checklist');
+
+            scoreDisplay.textContent = `${score}/100`;
+            if (score === 100) {
+                scoreDisplay.className = "text-xl font-extrabold text-emerald-400";
+            } else if (score >= 60) {
+                scoreDisplay.className = "text-xl font-extrabold text-amber-400";
+            } else {
+                scoreDisplay.className = "text-xl font-extrabold text-rose-400";
+            }
+
+            if (isValid) {
+                playSound('success');
+                iconBg.className = "w-12 h-12 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-2xl border border-emerald-500/30";
+                icon.className = "fa-solid fa-circle-check";
+                title.textContent = "Topologi Valid & Berhasil!";
+            } else {
+                playSound('error');
+                iconBg.className = "w-12 h-12 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center text-2xl border border-rose-500/30";
+                icon.className = "fa-solid fa-circle-xmark";
+                title.textContent = "Topologi Belum Memenuhi Kriteria";
+            }
+
+            listContainer.innerHTML = '';
+            checklist.forEach(item => {
+                const div = document.createElement('div');
+                div.className = `flex items-center gap-2 p-2 rounded-lg ${item.ok ? 'bg-emerald-950/40 text-emerald-300 border border-emerald-800/40' : 'bg-rose-950/40 text-rose-300 border border-rose-800/40'}`;
+                div.innerHTML = `
+                    <i class="fa-solid ${item.ok ? 'fa-check text-emerald-400' : 'fa-xmark text-rose-400'}"></i>
+                    <span>${item.text}</span>
+                `;
+                listContainer.appendChild(div);
+            });
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('modal-val').classList.add('hidden');
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        window.onload = function() {
+            updateLevelDropdownUI();
+            if (LEVEL_SCENARIOS[1] && LEVEL_SCENARIOS[1].length > 0) {
+                currentActiveScenario = LEVEL_SCENARIOS[1][0];
+            }
+            changeLevel(1, false, false);
+            updateBudget();
+        };
+    </script>
+</body>
+</html>
